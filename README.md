@@ -1,5 +1,5 @@
 # fastapi_crud
-A simple CRUD API for managing users, built with FastAPI, SQLAlchemy, and MySQL.
+A simple CRUD API for some regular functions for a user (register, login, user details, update user details, and delete user), built with FastAPI, SQLAlchemy, PyJWT and MySQL.
 
 ## Prerequisites
 - Docker
@@ -10,13 +10,9 @@ Build and start the FastAPI and MySQL containers:
 ``` bash
 docker compose up --build
 ```
-**IMPORTANT NOTE:**
-If for some reason FastAPI container is unable to connect to MySQL container `docker logs fastapi-app`, rebuild:
-```bash
-docker compose down
-docker compose up --build
-```
-
+**Note:** 
 FastAPI will be available at `http://localhost:8000`
 
 Text file `user-example-generator.txt` contains command you can paste into terminal to generate users for testing.
+
+Use Swagger UI 'Authorize' button to log in, as I don't have a frontend to store the JWT.

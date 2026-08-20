@@ -1,12 +1,29 @@
-from fastapi import FastAPI, HTTPException, Depends
-from pydantic import BaseModel, EmailStr
+from datetime import datetime, timedelta, timezone
+from typing import Annotated
+
+import jwt
+from fastapi import FastAPI, HTTPException, Depends, status
+from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from pydantic import BaseModel, EmailStr, ConfigDict
 from pwdlib import PasswordHash
-from starlette.responses import PlainTextResponse
 from sqlalchemy.orm import Session, sessionmaker, DeclarativeBase
 from sqlalchemy import Column, Integer, String, create_engine
+from starlette.responses import PlainTextResponse
+
 app = FastAPI()
 
-# Schema
+# Config
+SECRET_KEY = "secret-key-example"
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 30
+
+# Password Hashing
+password_hash = PasswordHash.recommended()
+
+# Authentication
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
+
+# Schemas
 class UserCreate(BaseModel):
     name: str
     email: EmailStr
@@ -16,7 +33,17 @@ class UserUpdate(BaseModel):
     name: str
     email: EmailStr
 
-password_hash = PasswordHash.recommended()
+class UserResponse(BaseModel):
+    id: int
+    name: str
+    email: EmailStr
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str
 
 # Database Model
 class Base(DeclarativeBase):
@@ -24,12 +51,13 @@ class Base(DeclarativeBase):
 
 class User(Base):
     __tablename__ = "users"
+
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(50), nullable=False)
     email = Column(String(255), unique=True, index=True, nullable=False)
     password_hash = Column(String(255), nullable=False)
 
-# Database
+# Database connection
 DATABASE_URL = "mysql+pymysql://root:rootpassword@mysql:3306/fastapi"
 
 engine = create_engine(DATABASE_URL)
@@ -45,107 +73,177 @@ def get_db():
     finally:
         db.close()
 
+# JWT functions
+def create_access_token(user_id: int) -> str:
+    expire = datetime.now(timezone.utc) + timedelta(
+        minutes=ACCESS_TOKEN_EXPIRE_MINUTES
+    )
+
+    payload = {
+        "sub": str(user_id),
+        "exp": expire
+    }
+
+    return jwt.encode(
+        payload,
+        SECRET_KEY,
+        algorithm=ALGORITHM
+    )
+
+
+def get_current_user(
+    token: Annotated[str, Depends(oauth2_scheme)],
+    db: Session = Depends(get_db)
+):
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+    try:
+        payload = jwt.decode(
+            token,
+            SECRET_KEY,
+            algorithms=[ALGORITHM]
+        )
+
+        user_id = payload.get("sub")
+
+        if user_id is None:
+            raise credentials_exception
+
+        user_id = int(user_id)
+
+    except (jwt.InvalidTokenError, ValueError):
+        raise credentials_exception
+
+    user = db.query(User).filter(User.id == user_id).first()
+
+    if user is None:
+        raise credentials_exception
+
+    return user
 # Routes
 @app.get("/", response_class=PlainTextResponse)
 def root():
-    return """                                                                                     
-           @@@@                                                                                     
-           @@**%@@@                                                                                 
-            @@#++++@@@                                                                              
-              @@++++++@@                                                                            
-               @@+++++++@@                                                                          
-                @@+++++++*@@                                                                        
-                 @%+++++++++@@@                                                                     
-                  @%+++++++++++@@@@                                                                 
-                   @@++++++++++++++@@@                                                              
-                     @%+++++++++++++++%@@                                                           
-                      @@+++++++++++++++++@@@                                                        
-                        @++++++++++++++++++#@@@@@ @@@@@*++++%@@@@      @@@@@@@@@                    
-                        @@+++++++++++++++++++%@@%++++++++*@%**@@@@@%=-----------#@@                 
-                         @@++++++++++++++++++++++++++++#@#%@@%--:::::::::::::::::-%@                
-                          @@+++++++++++++++++++++++++*@@%-:::::::::::::::::::::::*@@                
-                           @@+++++++++++++++++++++++@+--:::::::::::::::::::::-=@@@                  
-                            @@++++++++++++++++++++%%--::::::::::::::::::::-*@@@                     
-                             @*+++++++++++++++++#@--:::::::::::::::::::-#@@@                        
-                             @@%++++++++++++++%@----=++--::::::::::::*@@@                           
-                              @@##++++++++++@%-=@@.......*@#:::::::@@@                              
-                              @@@++++++++*@=--@-...@@@@@+...@=::::@@                                
-                               @*++++++*@--:-@:..@@@@@@@@@...@-:::::%@@                             
-                               @+++++*@--:::=%..=@@@@@@@@@%..@-:::::::-*@@@                         
-                              @@++++@%-:::::-@...@@@@@@@@@-..@-::::::::::--#@@                      
-                              @%++*@@-:::::::=@...@@@@@@@...%%:::::::::::::::-@@                    
-                              @*+%%%%:::::::::-@#.........+@=::::::::::::::::::=@@                  
-                              @*@%#@-:::::::::::-*@@%%%@%+-::::::::::::::::::::::@@                 
-                              @@%*#@-:::::::::::::::::::::::::@*--:::::::::::::::@@                 
-                        @@    @@#@@#::::::::::::::::::::::::::-@@@@@=----:::::--@@@                 
-                       @---@@@@@@@@=::::::::::::::::::::::::::-@     @@@@@@@@@@@                    
-                       @@-:::-=@@@@-:::::::::::::::::::::::::::@@@@@@@@@%++%@                       
-                        @@@-:::::::-++:::::::::::::::::::::::::@::::::::::-*@                       
-                           @@@%=:::::::::::::::::::::::::::::::@-::::--+%@@@                        
-                               @@@@%%%%%%+:::::::::::::::::::::+@@@@@@@@                            
-                                  @-:::::::::::::::::::::::::::-@                                   
-                                  @-:::::::::::::::::::::::::::-@                                   
-                                  @=:::::::::::::::::::::::::::-@@                                  
-                                  @%:::::::::::::::::::::::::::-@@                                  
-                                  @@-::::::::::::::::::::::::::-@                                   
-                                   @#::::::::::::::::::::::::::#@                                   
-                                    @-:::::::::::::::::::::::::@@                                   
-                                    @%::::::::::::::::::::::::@@                                    
-                                     @-::::::::::::::::::::::@@                                     
-                                     @@:::::%-:::::::::::::%@@@                                     
-                                      @@::::*%-:::::::--=@%-:*@                                     
-                                       @-:::-@@@@@@@@@@@@-:::-@                                     
-                                       @@:::-@@         @*::::@@                                    
-                                        @:::-@@         @%:::-@                                     
-                                        @:::-@@         @*:::@@                                     
-                                       @@::-@@          @-::@@                                      
-                                       @@:=@@           @@@@@                                       
-                                        @@@                                                                                                                                              
-"""
+    return "Hello"
 
-@app.post("/users/")
-def create_user(user: UserCreate, db: Session = Depends(get_db)):
-    hashed_password = password_hash.hash(user.password)
-    db_user = User(name=user.name, email=user.email, password_hash=hashed_password)
+# Register user
+@app.post("/users/", response_model=UserResponse)
+def create_user(
+    user: UserCreate,
+    db: Session = Depends(get_db)
+):
+    # Check whether email is already registered
+    existing_user = db.query(User).filter(
+        User.email == user.email
+    ).first()
 
-    existing_user = db.query(User).filter(User.email == user.email).first()
     if existing_user:
         raise HTTPException(
             status_code=409,
             detail="Email already registered"
         )
 
+    # Hash password
+    hashed_password = password_hash.hash(user.password)
+
+    # Create user in database
+    db_user = User(
+        name=user.name,
+        email=user.email,
+        password_hash=hashed_password
+    )
+
     db.add(db_user)
     db.commit()
     db.refresh(db_user)
+
     return db_user
 
-@app.get("/users/")
-def get_all_users(db: Session = Depends(get_db)):
-    return db.query(User).all()
+@app.post("/login", response_model=Token)
+def login(
+    form_data: Annotated[
+        OAuth2PasswordRequestForm,
+        Depends()
+    ],
+    db: Session = Depends(get_db)
+):
+    # OAuth2 calls this field "username". It is the email address for this
+    user = db.query(User).filter(
+        User.email == form_data.username
+    ).first()
 
-@app.get("/users/{user_id}")
-def get_user(user_id: int, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.id == user_id).first()
-    if user:
-        return user
-    raise HTTPException(status_code=404, detail="User not found")
+    # Don't reveal whether the email exists
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect email or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
-@app.put("/users/{user_id}")
-def update_user(user_id: int, user: UserUpdate, db: Session = Depends(get_db)):
-    db_user = db.query(User).filter(User.id == user_id).first()
-    if not db_user:
-        raise HTTPException(status_code=404, detail="User not found")
-    db_user.name = user.name
-    db_user.email = user.email
+    # Verify supplied password against stored hash
+    if not password_hash.verify(
+        form_data.password,
+        user.password_hash
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect email or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    # Create JWT
+    access_token = create_access_token(user.id)
+
+    return {
+        "access_token": access_token,
+        "token_type": "bearer"
+    }
+
+@app.get("/users/profile", response_model=UserResponse)
+def get_current_user_profile(
+    current_user: User = Depends(get_current_user)
+):
+    return current_user
+
+
+@app.put("/users/profile", response_model=UserResponse)
+def update_current_user(
+    user: UserUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    # Check whether another user already has this email
+    existing_user = db.query(User).filter(
+        User.email == user.email,
+        User.id != current_user.id
+    ).first()
+
+    if existing_user:
+        raise HTTPException(
+            status_code=409,
+            detail="Email already registered"
+        )
+
+    current_user.name = user.name
+    current_user.email = user.email
+
     db.commit()
-    return {"message": "User updated successfully"}
+    db.refresh(current_user)
 
-@app.delete("/users/{user_id}")
-def delete_user(user_id: int, db: Session = Depends(get_db)):
-    db_user = db.query(User).filter(User.id == user_id).first()
-    if not db_user:
-        raise HTTPException(status_code=404, detail="User not found")
-    db.delete(db_user)
+    return current_user
+
+
+@app.delete("/users/profile")
+def delete_current_user(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    db.delete(current_user)
     db.commit()
-    return {"message": "User deleted successfully"}
+
+    return {
+        "message": "User deleted successfully"
+    }
