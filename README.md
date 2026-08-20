@@ -1,13 +1,16 @@
-# fastapi_crud_example
-Implement CRUD interfaces related to users using FastAPI.
+# fastapi_crud
+A simple CRUD API for managing users, built with FastAPI, SQLAlchemy, and MySQL.
 
-**Prerequisites:**
+## Prerequisites
+- Docker
+- Docker Compose
+
+## Run
+Build and start the FastAPI and MySQL containers:
 ``` bash
-pip install fastapi
-pip install uvicorn
-pip install pwdlib
+docker compose up --build
 ```
-**Run:**
-``` bash
-uvicorn main:app --reload
-```
+
+FastAPI will be available at `http://localhost:8000`
+
+Text file `user-example-generator.txt` contains command you can paste into terminal to generate users for testing.
