@@ -10,6 +10,12 @@ Build and start the FastAPI and MySQL containers:
 ``` bash
 docker compose up --build
 ```
+IMPORTANT NOTE: If for some reason FastAPI container is unable to connect to MySQL container docker logs fastapi-app, rebuild:
+```bash
+docker compose down
+docker compose up --build
+```
+
 **Note:** 
 FastAPI will be available at `http://localhost:8000`
 
