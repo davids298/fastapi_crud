@@ -215,6 +215,13 @@ def login(
         "token_type": "bearer"
     }
 
+@app.get("/users/", response_model=list[UserResponse])
+def get_all_users(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    return db.query(User).all()
+
 @app.get("/users/profile", response_model=UserResponse)
 def get_current_user_profile(
     current_user: User = Depends(get_current_user)

@@ -86,3 +86,45 @@ button:disabled {
 .error {
     color: #b00020;
 }
+
+.users-page {
+    min-height: 100vh;
+    padding: 40px;
+    background: #f5f5f5;
+}
+
+.users-container {
+    max-width: 1100px;
+    margin: 0 auto;
+    background: white;
+    padding: 32px;
+    border-radius: 10px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.1);
+}
+
+.users-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+}
+
+.users-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.users-table th,
+.users-table td {
+    padding: 12px;
+    border-bottom: 1px solid #ddd;
+    text-align: left;
+}
+
+.users-table th {
+    background: #f0f0f0;
+}
+
+.users-table tr:hover {
+    background: #fafafa;
+}

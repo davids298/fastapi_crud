@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { deleteProfile, getProfile, updateProfile, User } from "@/lib/api";
@@ -176,6 +177,12 @@ export default function ProfilePage() {
                 </form>
 
                 <div className="button-group">
+                    <Link
+                        href="/users"
+                        className="button"
+                    >
+                        View User List
+                    </Link>
 
                     <button
                         type="button"

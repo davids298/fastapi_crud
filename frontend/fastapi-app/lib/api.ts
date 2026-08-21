@@ -65,6 +65,22 @@ export async function loginUser(
     return data;
 }
 
+export async function getUsers(token: string): Promise<User[]> {
+    const response = await fetch(`${API_URL}/users/`, {
+        method: "GET",
+        headers: {
+            Authorization: `Bearer ${token}`,
+        },
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data.detail ?? "Could not get users");
+    }
+
+    return data;
+}
 
 export async function getProfile(token: string): Promise<User> {
     const response = await fetch(`${API_URL}/users/profile`, {
