@@ -5,6 +5,7 @@ A simple CRUD API for some regular functions for a user (register, login, user d
 - Docker
 - Docker Compose
 - Python
+- Node 20+
 
 ## Run
 Build and start the FastAPI and MySQL containers:
@@ -17,14 +18,20 @@ docker compose down
 docker compose up --build
 ```
 
-Serve the HTML page by running the command in the `frontend/` directory:
+**Optional:** Serve the HTML page by running the command in the `frontend/` directory:
 ```bash
 python3 -m http.server 5500
+```
+Run Next.js frontend in `/frontend/fastapi-app` directory:
+```bash
+npm run dev
 ```
 
 **Note:** 
 FastAPI will be available at `http://localhost:8000`
 
+Home Page is available at `http://localhost:3000`
+
 Text file `user-example-generator.txt` contains command you can paste into terminal to generate users for testing.
 
-Use Swagger UI 'Authorize' button to log in, as I don't have a frontend to store the JWT.
+Use Swagger UI 'Authorize' button to test logging in.

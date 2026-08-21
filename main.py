@@ -2,13 +2,15 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 import jwt
+from uuid import UUID
+import uuid
 from fastapi import FastAPI, HTTPException, Depends, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, ConfigDict
 from pwdlib import PasswordHash
 from sqlalchemy.orm import Session, sessionmaker, DeclarativeBase
-from sqlalchemy import Column, Integer, String, create_engine
+from sqlalchemy import Column, String, create_engine
 from starlette.responses import PlainTextResponse
 
 app = FastAPI()
@@ -17,8 +19,8 @@ app = FastAPI()
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "http://localhost:5500",
-        "http://127.0.0.1:5500",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -47,7 +49,7 @@ class UserUpdate(BaseModel):
     email: EmailStr
 
 class UserResponse(BaseModel):
-    id: int
+    id: UUID
     name: str
     email: EmailStr
 
@@ -65,7 +67,7 @@ class Base(DeclarativeBase):
 class User(Base):
     __tablename__ = "users"
 
-    id = Column(Integer, primary_key=True, index=True)
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()), index=True)
     name = Column(String(50), nullable=False)
     email = Column(String(255), unique=True, index=True, nullable=False)
     password_hash = Column(String(255), nullable=False)
@@ -87,7 +89,7 @@ def get_db():
         db.close()
 
 # JWT functions
-def create_access_token(user_id: int) -> str:
+def create_access_token(user_id: str) -> str:
     expire = datetime.now(timezone.utc) + timedelta(
         minutes=ACCESS_TOKEN_EXPIRE_MINUTES
     )
@@ -125,8 +127,6 @@ def get_current_user(
 
         if user_id is None:
             raise credentials_exception
-
-        user_id = int(user_id)
 
     except (jwt.InvalidTokenError, ValueError):
         raise credentials_exception
