@@ -4,6 +4,7 @@ A simple CRUD API for some regular functions for a user (register, login, user d
 ## Prerequisites
 - Docker
 - Docker Compose
+- Python
 
 ## Run
 Build and start the FastAPI and MySQL containers:
@@ -14,6 +15,11 @@ IMPORTANT NOTE: If for some reason FastAPI container is unable to connect to MyS
 ```bash
 docker compose down
 docker compose up --build
+```
+
+Serve the HTML page by running the command in the `frontend/` directory:
+```bash
+python3 -m http.server 5500
 ```
 
 **Note:** 
