@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>FastAPI User Test Page</title>
+</head>
+
+<body>
+
+    <h1>FastAPI User Test Page</h1>
+
+    <h2>Register</h2>
+
+    <input id="register-name" type="text" placeholder="Name">
+    <input id="register-email" type="email" placeholder="Email">
+    <input id="register-password" type="password" placeholder="Password">
+
+    <button onclick="registerUser()">Register</button>
+
+
+    <h2>Login</h2>
+
+    <input id="login-email" type="email" placeholder="Email">
+    <input id="login-password" type="password" placeholder="Password">
+
+    <button onclick="loginUser()">Login</button>
+
+
+    <h2>User</h2>
+
+    <button onclick="getUser()">Get My User</button>
+    <button onclick="deleteUser()">Delete My User</button>
+
+
+    <h2>Update User</h2>
+
+    <input id="update-name" type="text" placeholder="Name">
+    <input id="update-email" type="email" placeholder="Email">
+
+    <button onclick="updateUser()">Update</button>
+
+
+    <h2>Response</h2>
+
+    <pre id="response"></pre>
+
+
+    <script>
+
+        let token = null;
+
+        const API_URL = "http://localhost:8000";
+
+
+        function showResponse(data) {
+            document.getElementById("response").textContent =
+                JSON.stringify(data, null, 2);
+        }
+
+
+        async function registerUser() {
+
+            const name = document.getElementById("register-name").value;
+            const email = document.getElementById("register-email").value;
+            const password = document.getElementById("register-password").value;
+
+            const response = await fetch(`${API_URL}/users/`, {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+                    name: name,
+                    email: email,
+                    password: password
+                })
+            });
+
+            const data = await response.json();
+
+            showResponse(data);
+        }
+
+
+        async function loginUser() {
+
+            const email = document.getElementById("login-email").value;
+            const password = document.getElementById("login-password").value;
+
+            const response = await fetch(`${API_URL}/login`, {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                },
+
+                body: new URLSearchParams({
+                    username: email,
+                    password: password
+                })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                token = data.access_token;
+            }
+
+            showResponse(data);
+        }
+
+
+        async function getUser() {
+
+            const response = await fetch(`${API_URL}/users/profile`, {
+                method: "GET",
+
+                headers: {
+                    "Authorization": `Bearer ${token}`
+                }
+            });
+
+            const data = await response.json();
+
+            showResponse(data);
+        }
+
+
+        async function updateUser() {
+
+            const name = document.getElementById("update-name").value;
+            const email = document.getElementById("update-email").value;
+
+            const response = await fetch(`${API_URL}/users/profile`, {
+                method: "PUT",
+
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${token}`
+                },
+
+                body: JSON.stringify({
+                    name: name,
+                    email: email
+                })
+            });
+
+            const data = await response.json();
+
+            showResponse(data);
+        }
+
+
+        async function deleteUser() {
+
+            const response = await fetch(`${API_URL}/users/profile`, {
+                method: "DELETE",
+
+                headers: {
+                    "Authorization": `Bearer ${token}`
+                }
+            });
+
+            const data = await response.json();
+
+            showResponse(data);
+
+            if (response.ok) {
+                token = null;
+            }
+        }
+
+    </script>
+
+</body>
+</html>

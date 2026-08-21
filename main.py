@@ -4,6 +4,7 @@ from typing import Annotated
 import jwt
 from fastapi import FastAPI, HTTPException, Depends, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, ConfigDict
 from pwdlib import PasswordHash
 from sqlalchemy.orm import Session, sessionmaker, DeclarativeBase
@@ -11,6 +12,18 @@ from sqlalchemy import Column, Integer, String, create_engine
 from starlette.responses import PlainTextResponse
 
 app = FastAPI()
+
+# HTML page connection
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5500",
+        "http://127.0.0.1:5500",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # Config
 SECRET_KEY = "secret-key-example"
