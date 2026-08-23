@@ -1,10 +1,12 @@
+import sys
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 import jwt
-from uuid import UUID
+from uuid import UUID, uuid4
 import uuid
-from fastapi import FastAPI, HTTPException, Depends, status
+from fastapi import FastAPI, HTTPException, Depends, status, Request
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, ConfigDict
@@ -12,8 +14,63 @@ from pwdlib import PasswordHash
 from sqlalchemy.orm import Session, sessionmaker, DeclarativeBase
 from sqlalchemy import Column, String, create_engine
 from starlette.responses import PlainTextResponse
+from loguru import logger
+
+logger.remove()
+logger.add(
+    sys.stdout,
+    level="INFO",
+    colorize=True,
+    enqueue=True,
+    backtrace=False,
+    diagnose=False,
+    format=(
+        "<green>{time:YYYY-MM-DD HH:mm:ss.SSS}</green> | "
+        "<level>{level: <8}</level> | "
+        "<cyan>{extra[request_id]}</cyan> | "
+        "<level>{message}</level>"
+    ),
+)
+
+app_logger = logger.bind(request_id="-")
 
 app = FastAPI()
+
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    request_id = request.headers.get("X-Request-ID", str(uuid4()))
+    request_logger = logger.bind(request_id=request_id)
+
+    started_at = time.perf_counter()
+
+    request_logger.info(
+        "Request started: {} {}",
+        request.method,
+        request.url.path,
+    )
+
+    try:
+        response = await call_next(request)
+    except Exception:
+        request_logger.exception(
+            "Unhandled error while processing {} {}",
+            request.method,
+            request.url.path,
+        )
+        raise
+
+    duration_ms = (time.perf_counter() - started_at) * 1000
+
+    request_logger.info(
+        "Request completed: {} {} - status={} duration={:.2f}ms",
+        request.method,
+        request.url.path,
+        response.status_code,
+        duration_ms,
+    )
+
+    response.headers["X-Request-ID"] = request_id
+    return response
 
 # HTML page connection
 app.add_middleware(
@@ -137,6 +194,7 @@ def get_current_user(
         raise credentials_exception
 
     return user
+
 # Routes
 @app.get("/", response_class=PlainTextResponse)
 def root():
@@ -148,12 +206,14 @@ def create_user(
     user: UserCreate,
     db: Session = Depends(get_db)
 ):
+    app_logger.info("Creating user with email={}", user.email)
     # Check whether email is already registered
     existing_user = db.query(User).filter(
         User.email == user.email
     ).first()
 
     if existing_user:
+        app_logger.warning("Attempt to create user with existing email={}", user.email)
         raise HTTPException(
             status_code=409,
             detail="Email already registered"
@@ -183,6 +243,7 @@ def login(
     ],
     db: Session = Depends(get_db)
 ):
+    app_logger.info("Processing login request for email={}", form_data.username)
     # OAuth2 calls this field "username". It is the email address for this
     user = db.query(User).filter(
         User.email == form_data.username
@@ -190,6 +251,7 @@ def login(
 
     # Don't reveal whether the email exists
     if not user:
+        app_logger.warning("Login attempt failed for email={}", form_data.username)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
@@ -201,12 +263,15 @@ def login(
         form_data.password,
         user.password_hash
     ):
+        app_logger.warning("Login attempt failed for email={}", form_data.username)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    app_logger.info("Login successful for email={}", form_data.username)
+    
     # Create JWT
     access_token = create_access_token(user.id)
 
